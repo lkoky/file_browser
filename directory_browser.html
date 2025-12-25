@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>目录文件浏览器</title>
+    <meta name="viewport" content="initial-scale=1, maximum-scale=1">
+    <style type="text/css">
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #416cac;
+        }
+        a {
+            color: #f87b21;
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: white;
+            border-radius: 5px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #4d606e;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        .header {
+            margin-bottom: 20px;
+        }
+        
+        #search-container {
+            margin: 10px 0;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        #search-input {
+            flex: 1;
+            min-width: 200px;
+        }
+        
+        #search-btn {
+            white-space: nowrap;
+        }
+        .select-btn {
+            background-color: #f87b21;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s;
+        }
+        .select-btn:hover {
+            background-color: #e66a1a;
+        }
+        #directory-path {
+            flex: 1;
+            min-width: 200px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            font-size: 14px;
+            background-color: #f8f9fa;
+            color: #666;
+        }
+        .file-list {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        .file-list th, .file-list td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e9ecef;
+        }
+        .file-list th {
+            background-color: #f8f9fa;
+            font-weight: bold;
+            color: #495057;
+        }
+        .file-list tr:hover {
+            background-color: #f8f9fa;
+        }
+        .file-size {
+            text-align: right;
+            min-width: 100px;
+        }
+        .file-mtime {
+            min-width: 180px;
+            color: #6c757d;
+        }
+        .file-name {
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .file-name:hover {
+            text-decoration: underline;
+        }
+        .file-icon {
+            margin-right: 8px;
+            color: #6c757d;
+        }
+        .breadcrumb {
+            margin-top: 10px;
+            padding: 5px 0;
+            border-top: 1px solid #eee;
+            border-bottom: 1px solid #eee;
+            font-size: 13px;
+            color: #6c757d;
+        }
+        .breadcrumb a {
+            color: #f87b21;
+            text-decoration: none;
+        }
+        .breadcrumb a:hover {
+            text-decoration: underline;
+        }
+        .breadcrumb span {
+            margin: 0 5px;
+            color: #999;
+        }
+        .summary {
+            background-color: #e7f3ff;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 20px;
+            font-size: 14px;
+            color: #0c5460;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 50px 20px;
+            color: #6c757d;
+        }
+        .empty-state i {
+            font-size: 48px;
+            margin-bottom: 15px;
+            display: block;
+        }
+        /* 模态框样式 */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+        .modal-content {
+            background-color: white;
+            margin: 10% auto;
+            padding: 20px;
+            border-radius: 5px;
+            width: 80%;
+            max-width: 600px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        .modal-header h3 {
+            margin: 0;
+            color: #4d606e;
+        }
+        .close {
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            color: #666;
+        }
+        .close:hover {
+            color: #333;
+        }
+        .modal-body {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+                padding: 15px;
+            }
+            .header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .file-list th, .file-list td {
+                padding: 8px;
+                font-size: 12px;
+            }
+            .file-mtime {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>目录文件浏览器</h1>
+        
+        <div class="header">
+            <!-- 当前目录隐藏 -->
+            <div id="directory-path" placeholder="当前目录..." style="display: none;"></div>
+            <div id="search-container">
+                <input type="text" id="search-input" placeholder="搜索文件名..." style="padding: 10px; border: 1px solid #ddd; border-radius: 3px; font-size: 14px; width: 250px; margin-right: 10px;">
+                <button id="search-btn" class="select-btn">搜索</button>
+            </div>
+            <div id="breadcrumb" class="breadcrumb"></div>
+        </div>
+        
+        <!-- 文件列表 -->
+        <div id="file-list-container">
+            <div class="empty-state">
+                <i>📁</i>
+                <p>点击上方按钮选择要浏览的目录</p>
+            </div>
+        </div>
+        
+        <!-- 统计信息 -->
+        <div id="summary" class="summary" style="display: none;"></div>
+    </div>
+    
+    <!-- 查看文件模态框 -->
+    <div id="view-file-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">查看文件</h3>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div id="modal-content"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 全局变量
+        let currentPath = '/';
+        let fileList = [];
+        
+        // DOM元素
+        const directoryPath = document.getElementById('directory-path');
+        const fileListContainer = document.getElementById('file-list-container');
+        const summary = document.getElementById('summary');
+        const viewFileModal = document.getElementById('view-file-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalContent = document.getElementById('modal-content');
+        const closeModal = document.querySelector('.close');
+        const breadcrumb = document.getElementById('breadcrumb');
+        const searchInput = document.getElementById('search-input');
+        const searchBtn = document.getElementById('search-btn');
+        let filteredFileList = []; // 搜索过滤后的文件列表
+        
+        // 初始化事件监听
+        closeModal.addEventListener('click', closeViewModal);
+        searchBtn.addEventListener('click', performSearch);
+        searchInput.addEventListener('input', performSearch); // 实时搜索
+        
+        // 页面加载时自动加载指定目录
+        window.addEventListener('DOMContentLoaded', loadDefaultDirectory);
+        
+        // 点击模态框外部关闭
+        window.addEventListener('click', function(event) {
+            if (event.target == viewFileModal) {
+                closeViewModal();
+            }
+        });
+        
+        // 搜索函数
+        function performSearch() {
+            const searchTerm = searchInput.value.toLowerCase().trim();
+            
+            if (!searchTerm) {
+                filteredFileList = [...fileList];
+            } else {
+                filteredFileList = fileList.filter(file => 
+                    file.name.toLowerCase().includes(searchTerm)
+                );
+            }
+            
+            renderFileList();
+        }
+        
+        // 加载默认目录
+        async function loadDefaultDirectory() {
+            try {
+                // 直接加载根目录内容
+                await loadDirectoryContent(currentPath);
+            } catch (error) {
+                console.error('加载目录失败:', error);
+                fileListContainer.innerHTML = `
+                    <div class="empty-state">
+                        <i>📁</i>
+                        <p>加载目录失败: ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+        
+        // 加载目录内容
+        async function loadDirectoryContent(path) {
+            try {
+                // 清空当前文件列表
+                fileList = [];
+                
+                // 显示加载状态
+                fileListContainer.innerHTML = `
+                    <div class="empty-state">
+                        <i>🔄</i>
+                        <p>正在加载目录内容...</p>
+                    </div>
+                `;
+                
+                // 发送请求获取文件列表
+                const response = await fetch(`/helpDoc/api/files?path=${encodeURIComponent(path)}`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP错误! 状态: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                // 格式化文件列表，添加完整路径
+                fileList = data.map(item => ({
+                    ...item,
+                    path: `/${item.path}`
+                }));
+                
+                // 初始化过滤后的文件列表
+                filteredFileList = [...fileList];
+                
+                // 更新当前状态
+                currentPath = path;
+                
+                // 显示目录路径
+                directoryPath.textContent = path;
+                
+                // 更新面包屑导航
+                updateBreadcrumb(path);
+                
+                // 显示文件列表
+                renderFileList();
+                
+                // 显示统计信息
+                updateSummary();
+                
+            } catch (error) {
+                console.error('加载目录内容失败:', error);
+                fileListContainer.innerHTML = `
+                    <div class="empty-state">
+                        <i>❌</i>
+                        <p>加载目录内容失败: ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+        
+        // 更新面包屑导航
+        function updateBreadcrumb(path) {
+            const pathParts = path.split('/').filter(part => part !== '');
+            
+            // 如果path为空或只有斜杠，显示根目录
+            if (pathParts.length === 0) {
+                breadcrumb.innerHTML = '<span>/</span>';
+                return;
+            }
+            
+            let breadcrumbHtml = '<a href="javascript:void(0);" onclick="navigateToPath(\'/\')">根目录</a>';
+            
+            if (pathParts.length > 0) {
+                let currentSubPath = '';
+                for (let i = 0; i < pathParts.length; i++) {
+                    currentSubPath += '/' + pathParts[i];
+                    breadcrumbHtml += '<span>/</span><a href="javascript:void(0);" onclick="navigateToPath(\'' + currentSubPath + '\')">' + pathParts[i] + '</a>';
+                }
+            }
+            
+            breadcrumb.innerHTML = breadcrumbHtml;
+        }
+        
+        // 导航到指定路径
+        async function navigateToPath(path) {
+            await loadDirectoryContent(path);
+        }
+        
+        // 渲染文件列表
+        function renderFileList() {
+            if (filteredFileList.length === 0) {
+                const message = fileList.length === 0 ? '目录为空' : '无匹配的文件';
+                fileListContainer.innerHTML = `
+                    <div class="empty-state">
+                        <i>📄</i>
+                        <p>${message}</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // 排序：目录在前，文件在后，按名称排序
+            filteredFileList.sort((a, b) => {
+                if (a.kind === 'directory' && b.kind === 'file') return -1;
+                if (a.kind === 'file' && b.kind === 'directory') return 1;
+                return a.name.localeCompare(b.name);
+            });
+            
+            // 创建表格
+            let html = `
+                <table class="file-list">
+                    <thead>
+                        <tr>
+                            <th>文件名</th>
+                            <th class="file-size">大小</th>
+                            <th class="file-mtime">修改时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            // 添加文件行
+            filteredFileList.forEach(item => {
+                const formattedSize = item.kind === 'directory' ? '-' : formatFileSize(item.size);
+                const formattedDate = item.kind === 'directory' ? '-' : new Date(item.lastModified).toLocaleString();
+                const fileIcon = item.kind === 'directory' ? '📁' : getFileIcon(item.name);
+                
+                // 目录和文件使用不同的点击处理
+                const clickHandler = item.kind === 'directory' ? 
+                    `handleDirectoryClick('${item.path}', event)` : 
+                    `handleFileClick('${item.path}')`;
+                
+                html += `
+                    <tr>
+                        <td>
+                            <span class="file-icon">${fileIcon}</span>
+                            <span class="file-name" onclick="${clickHandler}">${item.name}</span>
+                        </td>
+                        <td class="file-size">${formattedSize}</td>
+                        <td class="file-mtime">${formattedDate}</td>
+                    </tr>
+                `;
+            });
+            
+            html += `
+                    </tbody>
+                </table>
+            `;
+            
+            fileListContainer.innerHTML = html;
+        }
+        
+        // 处理目录点击事件
+        async function handleDirectoryClick(dirPath, event) {
+            // 阻止事件冒泡
+            event.stopPropagation();
+            
+            try {
+                // 进入子目录
+                await loadDirectoryContent(dirPath);
+            } catch (error) {
+                console.error('进入目录失败:', error);
+                alert('进入目录失败: ' + error.message);
+            }
+        }
+        
+        // 处理文件点击事件
+        async function handleFileClick(filePath) {
+            const file = fileList.find(f => f.path === filePath && f.kind === 'file');
+            if (!file) return;
+            
+            try {
+                // 检查是否为HTML文件
+            const fileNameLower = file.name.toLowerCase();
+            if (fileNameLower.endsWith('.html') || fileNameLower.endsWith('.htm')) {
+                // 在新页签中打开HTML文件
+                window.open(`/helpDoc/api/files/view/${encodeURIComponent(file.path.replace('/', ''))}`, '_blank');
+            } else if (isTextFile(file.name) || isImageFile(file.name)) {
+                // 预览文件
+                await viewFile(file);
+            } else {
+                // 下载文件
+                downloadFile(file);
+            }
+            } catch (error) {
+                console.error('处理文件失败:', error);
+                alert('处理文件失败: ' + error.message);
+            }
+        }
+        
+        // 查看文件
+        async function viewFile(file) {
+            modalTitle.textContent = `查看文件: ${file.name}`;
+            
+            try {
+                const response = await fetch(`/helpDoc/api/files/view/${encodeURIComponent(file.path.replace('/', ''))}`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP错误! 状态: ${response.status}`);
+                }
+                
+                if (isImageFile(file.name)) {
+                    // 图片文件
+                    const blob = await response.blob();
+                    const imgUrl = URL.createObjectURL(blob);
+                    modalContent.innerHTML = `<img src="${imgUrl}" style="max-width: 100%; max-height: 400px; object-fit: contain;">`;
+                } else if (isTextFile(file.name)) {
+                    // 文本文件
+                    const content = await response.text();
+                    modalContent.innerHTML = `
+                        <pre style="white-space: pre-wrap; word-break: break-word; background-color: #f5f5f5; padding: 15px; border-radius: 5px; font-family: Consolas, Monaco, 'Courier New', monospace; font-size: 13px;">
+                            ${content}
+                        </pre>
+                    `;
+                }
+                
+                viewFileModal.style.display = 'block';
+            } catch (error) {
+                console.error('预览文件失败:', error);
+                modalContent.innerHTML = `<p style="color: red;">预览文件失败: ${error.message}</p>`;
+                viewFileModal.style.display = 'block';
+            }
+        }
+        
+        // 下载文件
+        function downloadFile(file) {
+            window.open(`/helpDoc/api/files/download/${encodeURIComponent(file.path.replace('/', ''))}`, '_blank');
+        }
+        
+        // 关闭查看文件模态框
+        function closeViewModal() {
+            viewFileModal.style.display = 'none';
+            modalContent.innerHTML = '';
+        }
+        
+        // 更新统计信息
+        function updateSummary() {
+            const totalFiles = filteredFileList.length;
+            const totalSize = filteredFileList.reduce((sum, file) => sum + file.size, 0);
+            
+            let summaryText = `共找到 <strong>${totalFiles}</strong> 个文件，总大小: <strong>${formatFileSize(totalSize)}</strong>`;
+            
+            // 如果是搜索结果，显示原始文件总数
+            if (searchInput.value.trim() && fileList.length !== filteredFileList.length) {
+                summaryText += ` (从 ${fileList.length} 个文件中筛选)`;
+            }
+            
+            summary.innerHTML = `<p>${summaryText}</p>`;
+            summary.style.display = 'block';
+        }
+        
+        // 获取文件图标
+        function getFileIcon(filename) {
+            const ext = filename.split('.').pop().toLowerCase();
+            
+            const iconMap = {
+                // 文档
+                'txt': '📄', 'md': '📄', 'html': '🌐', 'htm': '🌐',
+                'pdf': '📄', 'doc': '📄', 'docx': '📄',
+                'xls': '📊', 'xlsx': '📊', 'ppt': '📋', 'pptx': '📋',
+                // 图片
+                'jpg': '🖼️', 'jpeg': '🖼️', 'png': '🖼️', 'gif': '🖼️',
+                'bmp': '🖼️', 'svg': '🖼️', 'webp': '🖼️',
+                // 代码
+                'js': '💻', 'css': '💻', 'py': '🐍', 'java': '☕',
+                'c': '💻', 'cpp': '💻', 'h': '💻', 'hpp': '💻',
+                'go': '🐹', 'rb': '💎', 'php': '🐘', 'ts': '💻',
+                // 压缩文件
+                'zip': '📦', 'rar': '📦', '7z': '📦', 'tar': '📦', 'gz': '📦',
+                // 音频
+                'mp3': '🎵', 'wav': '🎵', 'ogg': '🎵', 'flac': '🎵',
+                // 视频
+                'mp4': '🎬', 'avi': '🎬', 'mov': '🎬', 'wmv': '🎬',
+                // 其他
+                'json': '📄', 'xml': '📄', 'csv': '📊', 'log': '📄'
+            };
+            
+            return iconMap[ext] || '📄';
+        }
+        
+        // 检查是否为文本文件
+        function isTextFile(filename) {
+            const textExtensions = [
+                'txt', 'md', 'html', 'htm', 'css', 'js', 'json', 'xml',
+                'csv', 'log', 'py', 'java', 'c', 'cpp', 'h', 'hpp',
+                'go', 'rb', 'php', 'ts', 'sql', 'yaml', 'yml', 'ini'
+            ];
+            const ext = filename.split('.').pop().toLowerCase();
+            return textExtensions.includes(ext);
+        }
+        
+        // 检查是否为图片文件
+        function isImageFile(filename) {
+            const imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp'];
+            const ext = filename.split('.').pop().toLowerCase();
+            return imageExtensions.includes(ext);
+        }
+        
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+    </script>
+</body>
+</html>
